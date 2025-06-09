@@ -5,7 +5,7 @@
 
 <p align="left"> <a href="https://github.com/ryo-ma/github-profile-trophy"><img src="https://github-profile-trophy.vercel.app/?username=jeanclaudegeagea" alt="jeanclaudegeagea" /></a> </p>
 
-- 👨‍💻 All of my projects are available at [jeanclaude.is-a.dev](jeanclaude.is-a.dev)
+- 👨‍💻 All of my projects are available at [jeanclaude.is-a.dev](https://jeanclaude.is-a.dev)
 
 - 📫 How to reach me **jeanclaude.geagea@gmail.com**
 
