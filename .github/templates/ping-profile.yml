@@ -1,0 +1,13 @@
+# Copy this file into any of your repos as .github/workflows/ping-profile.yml.
+# On every push to that repo it tells the profile repo to redraw, so the new square shows up in about a minute.
+# One-time setup: create a fine-grained token with access to only the jeanclaudegeagea/jeanclaudegeagea repo and
+# "Contents: Read and write" permission, then save it in each repo as an Actions secret named PROFILE_PING_TOKEN.
+name: Ping profile
+on: push
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api repos/jeanclaudegeagea/jeanclaudegeagea/dispatches -f event_type=contribution
+        env:
+          GH_TOKEN: ${{ secrets.PROFILE_PING_TOKEN }}

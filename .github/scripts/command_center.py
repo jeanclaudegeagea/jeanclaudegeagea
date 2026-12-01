@@ -164,14 +164,48 @@ def module(d, t, m):
     return svg(Wc, H, "".join(o))
 
 
+# ---------------------------------------------------------------------------------------------- heatmap cells
+def quartiles(c):
+    nz = sorted(x for x in c if x)
+    return [nz[int(len(nz) * f)] if nz else 1 for f in (.25, .5, .75)]
+
+
+def tip(n, day):
+    """Tooltip text, as on GitHub: shown on hover when the SVG is opened on its own."""
+    what = "No contributions" if n == 0 else "1 contribution" if n == 1 else f"{n:,} contributions"
+    return f"{what} on {day:%A, %B} {day.day}, {day.year}"
+
+
+def cell(x, y, size, n, day, q, t):
+    if n == 0:
+        fill = f'fill="{t["cell"]}"'
+    else:
+        op = .3 if n <= q[0] else .5 if n <= q[1] else .75 if n <= q[2] else 1
+        fill = f'fill="{t["accent"]}" fill-opacity="{op}"'
+    return (f'<rect class="d" x="{x}" y="{y}" width="{size}" height="{size}" rx="2" {fill} data-date="{day.isoformat()}" '
+            f'data-count="{n}"><title>{tip(n, day)}</title></rect>')
+
+
+def hover_css(t):
+    return f'<style>.d:hover{{stroke:{t["text"]};stroke-width:1.5}}</style>'
+
+
+def streak_of(c):
+    best = cur = 0
+    for x in c:
+        cur = cur + 1 if x else 0
+        best = max(best, cur)
+    return best
+
+
 # ---------------------------------------------------------------------------------------------- telemetry
 def telemetry(d, t):
     s = stats(d)
     H = 340
     o = [frame(W, H, t, "TELEMETRY · LAST 12 MONTHS", "PUBLIC GITHUB DATA")]
     c, start = d["counts"], s["start"]
-    nz = sorted(x for x in c if x)
-    q = [nz[int(len(nz) * f)] if nz else 1 for f in (.25, .5, .75)]
+    q = quartiles(c)
+    o.append(hover_css(t))
     size, gap, x0, y0 = 11, 3, 32, 82
     lead = (start.weekday() + 1) % 7
     last_m, cols = None, {}
@@ -183,12 +217,7 @@ def telemetry(d, t):
         if (row == 0 or i == 0) and day.month != last_m and day.day <= 7:
             o.append(T(x, y0 - 10, day.strftime("%b").upper(), t, 9.5, 500, fill=t["muted"], ls=.6))
             last_m = day.month
-        if n == 0:
-            cell = f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="{t["cell"]}"/>'
-        else:
-            op = .3 if n <= q[0] else .5 if n <= q[1] else .75 if n <= q[2] else 1
-            cell = f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="{t["accent"]}" fill-opacity="{op}"/>'
-        cols.setdefault(col, []).append(cell)
+        cols.setdefault(col, []).append(cell(x, y, size, n, day, q, t))
     for col, cells in cols.items():   # columns fade in left to right, once
         o.append(f'<g class="fade" style="animation-delay:{col * .025:.3f}s">{"".join(cells)}</g>')
     ly = y0 + 7 * (size + gap) + 14
@@ -227,6 +256,84 @@ def telemetry(d, t):
         o.append(T(tx, by + 36, label, t, 11, 500, ls=.4))
         lx = tx + len(label) * 7 + 30
     return svg(W, H, "".join(o))
+
+
+# ---------------------------------------------------------------------------------------------- one panel per year
+def year_panel(t, year, yd):
+    """A GitHub-style calendar for one calendar year: weeks as columns (Sunday on top), month and weekday labels,
+    a tooltip with the date on every square, and the year's totals underneath."""
+    c, start = yd["counts"], dt.date.fromisoformat(yd["start"])
+    total, q = sum(c), quartiles(c)
+    size, step, x0, y0 = 13, 16, 64, 84
+    lead = (start.weekday() + 1) % 7
+    H = y0 + 7 * step + 64
+    o = [frame(W, H, t, f"CONTRIBUTIONS · {year}", f"{total:,} CONTRIBUTION{'S' if total != 1 else ''} IN {year}", led=False),
+         hover_css(t)]
+    for row, lab in ((1, "MON"), (3, "WED"), (5, "FRI")):
+        o.append(T(x0 - 10, y0 + row * step + 10, lab, t, 9.5, 500, fill=t["muted"], anchor="end", ls=.6))
+    cols, last_m, last_col = {}, None, -9
+    for i, n in enumerate(c):
+        k = i + lead
+        col, row = k // 7, k % 7
+        x, y = x0 + col * step, y0 + row * step
+        day = start + dt.timedelta(days=i)
+        if (row == 0 or i == 0) and day.month != last_m:   # label a month at its first full week, like GitHub
+            if col - last_col >= 3:
+                o.append(T(x, y0 - 10, day.strftime("%b").upper(), t, 9.5, 500, fill=t["muted"], ls=.6))
+                last_col = col
+            last_m = day.month
+        cols.setdefault(col, []).append(cell(x, y, size, n, day, q, t))
+    for col, cells in cols.items():
+        o.append(f'<g class="fade" style="animation-delay:{col * .015:.3f}s">{"".join(cells)}</g>')
+    fy = y0 + 7 * step + 34
+    o.append(f'<path d="M20 {fy - 22}H{W-20}" stroke="{t["line"]}"/>')
+    best = max(range(len(c)), key=lambda i: c[i])
+    facts = [("ACTIVE DAYS", f"{sum(1 for x in c if x)}/{len(c)}"), ("LONGEST STREAK", f"{streak_of(c)} DAYS")]
+    if c[best]:
+        bd = start + dt.timedelta(days=best)
+        facts.append(("BUSIEST DAY", f"{bd:%b} {bd.day} · {c[best]}".upper()))
+    x = 32
+    for k_, v in facts:
+        o.append(T(x, fy, k_, t, 10, 500, fill=t["muted"], ls=.8) + T(x + len(k_) * 6.6 + 10, fy, v, t, 11, 600))
+        x += len(k_) * 6.6 + 10 + len(v) * 7.2 + 34
+    lx = W - 32 - (38 + 5 * 15 + 6 + 30)
+    o.append(T(lx, fy, "LESS", t, 9.5, 500, fill=t["muted"], ls=.6))
+    for j, op in enumerate([0, .3, .5, .75, 1]):
+        fill = f'fill="{t["cell"]}"' if op == 0 else f'fill="{t["accent"]}" fill-opacity="{op}"'
+        o.append(f'<rect x="{lx + 38 + j*15}" y="{fy - 9}" width="11" height="11" rx="2" {fill}/>')
+    o.append(T(lx + 38 + 5 * 15 + 6, fy, "MORE", t, 9.5, 500, fill=t["muted"], ls=.6))
+    return svg(W, H, "".join(o))
+
+
+HISTORY_START, HISTORY_END = "<!-- contribution-history:start -->", "<!-- contribution-history:end -->"
+
+
+def history_markdown(d):
+    """The README block listing every year, newest first, each one a collapsible panel."""
+    raw = f"https://raw.githubusercontent.com/{d['login']}/{d['login']}/main/assets"
+    out = [HISTORY_START,
+           "<p align=\"center\"><sub>CONTRIBUTION HISTORY · OPEN A YEAR · CLICK ITS PANEL, THEN HOVER ANY SQUARE FOR THE DATE</sub></p>"]
+    for y in sorted(d.get("years", {}), reverse=True):
+        total = sum(d["years"][y]["counts"])
+        out.append(f"<details><summary><b>{y}</b> · {total:,} contribution{'s' if total != 1 else ''}</summary>\n\n"
+                   f'<a href="{raw}/year-{y}-dark.svg"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/year-{y}-dark.svg" />'
+                   f'<source media="(prefers-color-scheme: light)" srcset="./assets/year-{y}-light.svg" />'
+                   f'<img src="./assets/year-{y}-dark.svg" alt="Contribution calendar for {y}: {total:,} contributions." width="100%" /></picture></a>\n\n</details>')
+    out.append(HISTORY_END)
+    return "\n".join(out)
+
+
+def update_readme(d, path):
+    path = Path(path)
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    if HISTORY_START not in text or HISTORY_END not in text:
+        return
+    a, b = text.index(HISTORY_START), text.index(HISTORY_END) + len(HISTORY_END)
+    new = text[:a] + history_markdown(d) + text[b:]
+    if new != text:
+        path.write_text(new, encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------------------------- activity log
@@ -303,8 +410,11 @@ def render_all(d, out, accent="amber", fonts=None):
         files = {"header": header(d, t), "telemetry": telemetry(d, t), "activity": activity(d, t), "loadout": loadout(t), "channel": channel(t)}
         for m in MODULES:
             files["module-" + m["num"]] = module(d, t, m)
+        for y, yd in d.get("years", {}).items():
+            files[f"year-{y}"] = year_panel(t, y, yd)
         for n, c in files.items():
             (out / f"{n}-{mode}.svg").write_text(embed(c, fonts), encoding="utf-8")
+    update_readme(d, out.resolve().parent / "README.md")
 
 
 if __name__ == "__main__":

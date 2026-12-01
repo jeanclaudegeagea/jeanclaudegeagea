@@ -14,7 +14,10 @@
 </p>
 <p align="center"><sub>MORE PUBLIC REPOS → <a href="https://github.com/jeanclaudegeagea/JobApplicationSystem">JobApplicationSystem</a> · <a href="https://github.com/jeanclaudegeagea/todo-app">todo-app</a></sub></p>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/telemetry-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/telemetry-light.svg" /><img src="./assets/telemetry-dark.svg" alt="Telemetry for the last 12 months: contribution heatmap, totals, and the language mix of my public repositories." width="100%" /></picture>
+<a href="https://raw.githubusercontent.com/jeanclaudegeagea/jeanclaudegeagea/main/assets/telemetry-dark.svg"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/telemetry-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/telemetry-light.svg" /><img src="./assets/telemetry-dark.svg" alt="Telemetry for the last 12 months: contribution heatmap, totals, and the language mix of my public repositories." width="100%" /></picture></a>
+
+<!-- contribution-history:start -->
+<!-- contribution-history:end -->
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="./assets/activity-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/activity-light.svg" /><img src="./assets/activity-dark.svg" alt="Activity log: the latest push to each of my public repositories." width="100%" /></picture>
 
